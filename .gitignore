@@ -1,0 +1,13 @@
+# Dependencias
+node_modules/
+
+# Configuración y credenciales
+.env
+
+# Datos de sesión de WhatsApp
+sessions/
+
+# Otros archivos de sistema/IDE
+.vscode/
+.DS_Store
+*.log

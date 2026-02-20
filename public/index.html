@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp API Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #25d366;
+            --bg: #f0f2f5;
+            --card: #ffffff;
+            --text: #111b21;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+
+        .disconnected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .connected {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .connecting {
+            background: #fef9c3;
+            color: #854d0e;
+        }
+
+        #qr-container {
+            min-height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        #qr-image {
+            max-width: 100%;
+            display: none;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .config-section {
+            text-align: left;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #eee;
+        }
+
+        .config-section label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #54656f;
+        }
+
+        .config-section input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .config-section button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: opacity 0.2s;
+        }
+
+        .config-section button:hover {
+            opacity: 0.9;
+        }
+
+        p {
+            color: #54656f;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>WhatsApp API Link</h1>
+        <div id="status" class="status-badge disconnected">Cargando...</div>
+
+        <div id="qr-container">
+            <div id="loader" class="loader"></div>
+            <img id="qr-image" src="" alt="WhatsApp QR Code">
+        </div>
+
+        <div id="info">
+            <p>Escanea el código para vincular tu número.</p>
+        </div>
+
+        <div class="config-section">
+            <label for="webhook">URL de Webhook</label>
+            <input type="text" id="webhook" placeholder="https://tu-url.com/webhook">
+            <button onclick="saveWebhook()">Guardar Webhook</button>
+            <p id="save-status" style="font-size: 0.75rem; margin-top: 5px;"></p>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const statusEl = document.getElementById('status');
+        const qrImg = document.getElementById('qr-image');
+        const loader = document.getElementById('loader');
+        const webhookInput = document.getElementById('webhook');
+        const saveStatus = document.getElementById('save-status');
+
+        socket.on('status', (status) => {
+            statusEl.innerText = status.toUpperCase();
+            statusEl.className = 'status-badge ' + status;
+
+            if (status === 'connected') {
+                qrImg.style.display = 'none';
+                loader.style.display = 'none';
+                document.getElementById('info').innerHTML = '<p style="color: green; font-weight: 600;">✅ ¡WhatsApp vinculado!</p>';
+            }
+        });
+
+        socket.on('qr', (qrData) => {
+            if (qrData) {
+                qrImg.src = qrData;
+                qrImg.style.display = 'block';
+                loader.style.display = 'none';
+            }
+        });
+
+        socket.on('webhook', (url) => {
+            webhookInput.value = url || '';
+        });
+
+        async function saveWebhook() {
+            const url = webhookInput.value;
+            saveStatus.innerText = 'Guardando...';
+            saveStatus.style.color = '#54656f';
+
+            try {
+                const response = await fetch('/config/webhook', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ webhook: url })
+                });
+
+                if (response.ok) {
+                    saveStatus.innerText = '✅ Guardado correctamente';
+                    saveStatus.style.color = 'green';
+                } else {
+                    throw new Error('Error al guardar');
+                }
+            } catch (err) {
+                saveStatus.innerText = '❌ Error al guardar';
+                saveStatus.style.color = 'red';
+            }
+
+            setTimeout(() => { saveStatus.innerText = ''; }, 3000);
+        }
+    </script>
+</body>
+
+</html>
